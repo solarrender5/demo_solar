@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar Document Generator</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Cropper.js CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --c-teal-light: rgb(106, 236, 225);
+            --c-teal-dark: rgb(38, 204, 194);
+            --c-yellow: rgb(255, 245, 126);
+            --c-orange: rgb(255, 183, 108);
+            --c-text-dark: #2c3e50;
+        }
+
+        body { 
+            background: linear-gradient(180deg, #f8f9fa 0%, rgba(106, 236, 225, 0.1) 100%);
+            padding-bottom: 50px; 
+            color: var(--c-text-dark);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        
+        .container { 
+            max-width: 950px; 
+            background: white; 
+            padding: 40px; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 25px rgba(38, 204, 194, 0.15); 
+            margin-top: 30px; 
+            border-top: 5px solid var(--c-teal-dark);
+        }
+
+        /* Typography & Headers */
+        h2 { color: var(--c-text-dark); font-weight: 700; }
+        h3 i { color: var(--c-teal-dark); font-weight: 800; font-style: normal; }
+        
+        .section-title { 
+            border-bottom: 2px solid var(--c-teal-light); 
+            padding-bottom: 10px; 
+            margin-top: 35px; 
+            margin-bottom: 20px; 
+            color: var(--c-teal-dark); 
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 1.1rem;
+        }
+
+        /* Form Controls */
+        .form-label { font-weight: 600; color: #444; font-size: 0.95rem; }
+        .text-hint { font-size: 0.8em; color: var(--c-orange); font-weight: 600; }
+        
+        .form-control {
+            border: 1px solid #dee2e6;
+            padding: 10px 12px;
+            transition: all 0.3s;
+        }
+
+        .form-control:focus {
+            border-color: var(--c-teal-dark);
+            box-shadow: 0 0 0 0.25rem rgba(38, 204, 194, 0.25);
+        }
+
+        /* Custom Box Styles */
+        .info-box { 
+            background-color: rgba(255, 245, 126, 0.3); /* Low opacity yellow */
+            padding: 20px; 
+            border: 1px solid var(--c-yellow); 
+            border-radius: 10px; 
+            margin-bottom: 15px; 
+        }
+
+        /* Preview Container */
+        .img-preview-container { 
+            margin-top: 15px; 
+            display: none; 
+            border: 2px dashed var(--c-teal-dark);
+            padding: 15px; 
+            border-radius: 8px; 
+            background: rgba(106, 236, 225, 0.1); 
+            text-align: center;
+        }
+        .img-preview { max-width: 100%; height: auto; display: block; margin: 0 auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        /* Cropper Modal */
+        .img-container { max-height: 500px; display: flex; justify-content: center; background-color: #333; }
+        .img-container img { max-width: 100%; max-height: 500px; }
+
+        /* Buttons */
+        .btn-primary {
+            background-color: var(--c-teal-dark);
+            border-color: var(--c-teal-dark);
+            padding: 12px 20px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary:hover {
+            background-color: #20b3aa; /* Slightly darker teal */
+            border-color: #20b3aa;
+            transform: translateY(-1px);
+        }
+
+        .btn-outline-danger {
+            color: #d35400; /* Darker orange for text readability */
+            border-color: var(--c-orange);
+        }
+        .btn-outline-danger:hover {
+            background-color: var(--c-orange);
+            border-color: var(--c-orange);
+            color: #fff;
+        }
+
+        /* Loading Overlay */
+        #loadingOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.98);
+            z-index: 9999;
+            text-align: center;
+            padding-top: 15%;
+        }
+        .custom-spinner { color: var(--c-teal-dark); width: 4rem; height: 4rem; }
+
+        @media (max-width: 576px) {
+            .logo-img { height: 45px !important; }
+            .container { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOverlay">
+    <div class="spinner-border custom-spinner" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+    <h3 class="mt-4" style="color: var(--c-teal-dark);">Generating Documents...</h3>
+    <p class="text-muted">This may take up to 2 minutes due to PDF conversion.</p>
+    <p style="color: var(--c-orange); font-weight: bold;">Please do not close this window.</p>
+    
+    <div id="resetContainer" style="display: none; margin-top: 30px;">
+        <p class="text-success fw-bold">Download started?</p>
+        <a href="/" class="btn btn-primary btn-lg">Start New Application (Home)</a>
+    </div>
+</div>
+
+<div class="container">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+        <div class="d-flex align-items-center">
+            <!-- Logo Placeholder -->
+            <img src="{{ url_for('static', filename='solar_logo.png') }}" alt="{DEMO} Logo" class="logo-img" style="height: 60px; margin-right: 15px;">
+            <h3 class="m-0"><i>DEMO Innovation</i></h3>
+        </div>
+        <a href="/logout" class="btn btn-outline-danger btn-sm">Logout</a>
+    </div>
+
+    <h2 class="text-center mb-2">Solar Document Automation</h2>
+    <p class="text-center text-muted mb-5">Entries will be <b>BOLD</b>. Use the manual crop tool for images.</p>
+
+    <form id="docForm" action="/" method="POST" enctype="multipart/form-data">
+        
+        <input type="hidden" name="consumer_signature_base64" id="sig_base64">
+        <input type="hidden" name="consumer_aadhar_base64" id="aadhar_base64">
+
+        <!-- 1. COMMON CONSUMER DETAILS -->
+        <h4 class="section-title">1. Common Consumer Details</h4>
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Consumer Name</label><input type="text" class="form-control" name="consumer_name" required></div>
+            <div class="col-md-6"><label class="form-label">Consumer Number</label><input type="text" class="form-control" name="consumer_number" required></div>
+            <div class="col-12"><label class="form-label">Complete Address</label><textarea class="form-control" name="consumer_address" rows="2" required></textarea></div>
+            <div class="col-md-6"><label class="form-label">Contact Number (10 Digits)</label><input type="tel" class="form-control" name="consumer_contact_number" pattern="[0-9]{10}" maxlength="10" required></div>
+            <div class="col-md-6"><label class="form-label">Email ID</label><input type="email" class="form-control" name="consumer_email" required></div>
+            <div class="col-md-6"><label class="form-label">Aadhar Number (12 Digits)</label><input type="text" class="form-control" name="consumer_aadhar_num" pattern="[0-9]{12}" maxlength="12" required></div>
+            <div class="col-md-6">
+                <label class="form-label">Sanction Capacity (KW) <span class="text-hint">(Value Only, e.g. 5)</span></label>
+                <input type="text" class="form-control" name="sanction_capacity_solar_pv" placeholder="5" required>
+            </div>
+        </div>
+
+        <!-- 2. PROJECT DETAILS -->
+        <h4 class="section-title">2. Technical & Module Details</h4>
+        <div class="row g-3">
+            <div class="col-md-4"><label class="form-label">Sanction Number</label><input type="text" class="form-control" name="sanction_number" required></div>
+            <div class="col-md-4">
+                <label class="form-label">Installed Capacity <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="capacity_solar_pv" placeholder="5" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">RE Installed Cap <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="re_installed_capacity" placeholder="5" required>
+            </div>
+            <div class="col-md-4"><label class="form-label">Module Make</label><input type="text" class="form-control" name="make_of_module" required></div>
+            <div class="col-md-4"><label class="form-label">ALMM Model</label><input type="text" class="form-control" name="almm_model_number" required></div>
+            <div class="col-md-4">
+                <label class="form-label">Wattage/Module <span class="text-hint">(Watts Only)</span></label>
+                <input type="text" class="form-control" name="wattage_per_module" placeholder="540" required>
+            </div>
+            <div class="col-md-6"><label class="form-label">No. of Modules</label><input type="text" class="form-control" name="proforma_num_pv_modules" required></div>
+            <div class="col-md-6">
+                <label class="form-label">Total Module Cap <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="proforma_module_capacity" placeholder="3.2" required>
+            </div>
+        </div>
+
+        <!-- 3. INVERTER DETAILS -->
+        <h4 class="section-title">3. Inverter / PCU Details</h4>
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Inverter Make/Model</label><input type="text" class="form-control" name="wcr_make_model_num_inverter" required></div>
+            <div class="col-md-6">
+                <label class="form-label">Inverter Rating <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="wcr_pcu_rating" placeholder="5" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Inverter Capacity <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="wcr_inverter_capacity" placeholder="5" required>
+            </div>  
+        </div>
+
+        <!-- 4. DATES -->
+        <h4 class="section-title">4. Agreement & Dates</h4>
+        <div class="row g-3">
+            <div class="col-md-4"><label class="form-label">Annexure Date</label><input type="date" class="form-control" name="annexure_agreement_date" required></div>
+            <div class="col-md-4"><label class="form-label">Installation Date</label><input type="date" class="form-control" name="installation_date(dd-mm-yyyy)" required></div>
+            <div class="col-md-4"><label class="form-label">Perf. Check Date</label><input type="date" class="form-control" name="performance_check_date(dd-mm-yyyy)" required></div>
+            <div class="col-md-4"><label class="form-label">Model Agree Date</label><input type="date" class="form-control" name="agreement_date" required></div>
+            <div class="col-md-4"><label class="form-label">Self Dec Date</label><input type="date" class="form-control" name="self_declaration_date" required></div>
+            <div class="col-md-4"><label class="form-label">Meter Testing Date</label><input type="date" class="form-control" name="meter_testing_date" required></div>
+        </div>
+
+        <!-- 5. OFFICIAL INFO -->
+        <h4 class="section-title">5. Official / Discom Info</h4>
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Licensee Name</label><input type="text" class="form-control" name="licensee_name" required></div>
+            <div class="col-md-6"><label class="form-label">Discom Name</label><input type="text" class="form-control" name="discom_name" required></div>
+            <div class="col-md-6"><label class="form-label">City/District</label><input type="text" class="form-control" name="city" required></div>
+        </div>
+
+        <!-- 6. MODEL AGREEMENT SPECIFICS -->
+        <h4 class="section-title">6. Model Agreement Specifics</h4>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Total RTS Capacity <span class="text-hint">(KW Only)</span></label>
+                <input type="text" class="form-control" name="agreement_total_rts_capacity" placeholder="5" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Solar Price <span class="text-hint">(Rs Only)</span></label>
+                <input type="text" class="form-control" name="agreement_solar_price" placeholder="200000" required>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="form-label">Efficiency (%) <span class="text-hint">(Value Only)</span></label>
+                <input type="text" class="form-control" name="agreement_module_efficiency" placeholder="21" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Capacity Value (Watts) <span class="text-hint">(Value Only)</span></label>
+                <input type="text" class="form-control" name="agreement_module_capacity_value" placeholder="540" required>
+            </div>
+        </div>
+
+        <!-- 7. IMAGES & CROPPER -->
+        <h4 class="section-title">7. Images & Cropper</h4>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Consumer Signature (Ratio 3:1)</label>
+                <input type="file" class="form-control" id="input_sig" accept="image/*">
+                <div id="preview_sig_container" class="img-preview-container">
+                    <h6>Signature Preview:</h6>
+                    <img id="preview_sig" class="img-preview" src="#">
+                    <div class="text-success small mt-2 fw-bold">✓ Ready for Document</div>
+                    <button type="button" class="btn btn-outline-danger btn-sm w-100 mt-2" onclick="resetCrop('input_sig')">❌ Remove / Re-upload</button>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Aadhar Image (Ratio 16:10)</label>
+                <input type="file" class="form-control" id="input_aadhar" accept="image/*">
+                <div id="preview_aadhar_container" class="img-preview-container">
+                    <h6>Aadhar Preview:</h6>
+                    <img id="preview_aadhar" class="img-preview" src="#">
+                    <div class="text-success small mt-2 fw-bold">✓ Ready for Document</div>
+                    <button type="button" class="btn btn-outline-danger btn-sm w-100 mt-2" onclick="resetCrop('input_aadhar')">❌ Remove / Re-upload</button>
+                </div>
+            </div>
+        </div>
+        
+        <div><br></div>
+        
+        <!-- DOWNLOAD OPTIONS BOX -->
+        <div class="info-box">
+            <label class="form-label fw-bold d-block mb-2">📥 Download Preference:</label>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="download_format" value="docx" checked>
+                <label class="form-check-label">DOCX Only (Fastest)</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="download_format" value="both">
+                <label class="form-check-label">Both DOCX & PDF (Slower)</label>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2 mt-4">
+            <button type="submit" class="btn btn-primary btn-lg shadow-sm">Generate & Download Documents</button>
+        </div>
+    </form>
+</div>
+
+<!-- CROPPER MODAL -->
+<div class="modal fade" id="cropModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Crop Image</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="img-container">
+                    <img id="modalImage" src="">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnCrop">Crop & Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<script>
+    // --- CROPPER LOGIC ---
+    let cropper;
+    let currentInputId = '';
+    const modalImage = document.getElementById('modalImage');
+    const cropModal = new bootstrap.Modal(document.getElementById('cropModal'));
+    
+    const configs = {
+        'input_sig': { ratio: 3/1, hiddenInput: 'sig_base64', previewContainer: 'preview_sig_container', previewImg: 'preview_sig' },
+        'input_aadhar': { ratio: 16/10, hiddenInput: 'aadhar_base64', previewContainer: 'preview_aadhar_container', previewImg: 'preview_aadhar' }
+    };
+
+    ['input_sig', 'input_aadhar'].forEach(id => {
+        document.getElementById(id).addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                currentInputId = id;
+                const file = files[0];
+                const reader = new FileReader();
+                reader.onload = function(evt) { modalImage.src = evt.target.result; cropModal.show(); }
+                reader.readAsDataURL(file);
+                e.target.value = ''; 
+            }
+        });
+    });
+
+    function resetCrop(inputId) {
+        const config = configs[inputId];
+        document.getElementById(config.hiddenInput).value = '';
+        document.getElementById(config.previewContainer).style.display = 'none';
+    }
+
+    document.getElementById('cropModal').addEventListener('shown.bs.modal', function () {
+        const config = configs[currentInputId];
+        cropper = new Cropper(modalImage, { aspectRatio: config.ratio, viewMode: 1, autoCropArea: 1 });
+    });
+
+    document.getElementById('cropModal').addEventListener('hidden.bs.modal', function () {
+        if (cropper) { cropper.destroy(); cropper = null; }
+    });
+
+    document.getElementById('btnCrop').addEventListener('click', function() {
+        if (!cropper) return;
+        const config = configs[currentInputId];
+        const canvas = cropper.getCroppedCanvas({ width: 1920, imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
+        const base64data = canvas.toDataURL('image/jpeg', 0.9);
+        document.getElementById(config.hiddenInput).value = base64data;
+        document.getElementById(config.previewImg).src = base64data;
+        document.getElementById(config.previewContainer).style.display = 'block';
+        cropModal.hide();
+    });
+
+    // --- FORM VALIDATION ---
+    document.getElementById('docForm').addEventListener('submit', function(e) {
+        const sig = document.getElementById('sig_base64').value;
+        const aadhar = document.getElementById('aadhar_base64').value;
+
+        if (!sig || !aadhar) {
+            e.preventDefault();
+            // Using a standard alert, but styling it roughly with emojis for visibility
+            alert("⚠️ ACTION REQUIRED:\n\nPlease upload and crop BOTH the Signature and Aadhar Card images before generating documents.");
+            return;
+        }
+
+        document.getElementById('loadingOverlay').style.display = 'block';
+        setTimeout(function() {
+            document.getElementById('resetContainer').style.display = 'block';
+        }, 10000); 
+    });
+</script>
+
+</body>
+</html>
